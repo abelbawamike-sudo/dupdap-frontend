@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { getErrorMessage } from '@/lib/errors';
 
 const DESCRIPTION_MAX_LENGTH = 500;
+const PAYMENT_LINK_BASE = 'https://app.dupdub.xyz/pay';
 
 export default function NewPaymentPage() {
   const router = useRouter();
@@ -14,8 +15,13 @@ export default function NewPaymentPage() {
   const [recipient, setRecipient] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [createdPaymentId, setCreatedPaymentId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const descriptionTooLong = description.length > DESCRIPTION_MAX_LENGTH;
+  const paymentLink = createdPaymentId
+    ? `${PAYMENT_LINK_BASE}/${createdPaymentId}`
+    : null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -32,12 +38,69 @@ export default function NewPaymentPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? 'Failed to create payment');
       }
-      router.push('/dashboard/payments');
+      const data = await res.json().catch(() => ({}));
+      if (data?.id) {
+        setCreatedPaymentId(String(data.id));
+      } else {
+        router.push('/dashboard/payments');
+      }
     } catch (err) {
       setError(getErrorMessage(err) ?? 'Failed to create payment');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleCopyLink() {
+    if (!paymentLink) return;
+    try {
+      await navigator.clipboard.writeText(paymentLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError('Failed to copy payment link');
+    }
+  }
+
+  if (paymentLink) {
+    const mailtoHref = `mailto:?subject=${encodeURIComponent(
+      'Payment link'
+    )}&body=${encodeURIComponent(`You can pay here: ${paymentLink}`)}`;
+
+    return (
+      <div className="mx-auto max-w-lg p-6">
+        <h1 className="mb-6 text-2xl font-semibold">Payment Created</h1>
+        <p className="mb-4 text-sm text-gray-600">
+          Share this link with your customer to collect payment.
+        </p>
+        <div className="mb-4 break-all rounded border bg-gray-50 px-3 py-2 text-sm">
+          {paymentLink}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            className="rounded bg-blue-600 px-4 py-2 text-white"
+          >
+            {copied ? 'Copied!' : 'Copy payment link'}
+          </button>
+          <a
+            href={mailtoHref}
+            className="rounded border px-4 py-2 text-sm font-medium"
+          >
+            Share via email
+          </a>
+          <button
+            type="button"
+            onClick={() => router.push('/dashboard/payments')}
+            className="rounded border px-4 py-2 text-sm font-medium"
+          >
+            Back to payments
+          </button>
+        </div>
+        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+      </div>
+    );
   }
 
   return (
