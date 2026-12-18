@@ -338,3 +338,53 @@ describe('WebhooksPage — server-side validation errors (#995)', () => {
     });
   });
 });
+
+describe('WebhooksPage — select all events (#1049)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(webhooksApi.list).mockResolvedValue({ data: [] } as any);
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  const openCreateModal = () => {
+    render(<WebhooksPage />);
+    fireEvent.click(screen.getByTestId('new-webhook-button'));
+  };
+
+  it('renders a Subscribe to all events checkbox at the top of the event list', () => {
+    openCreateModal();
+    expect(
+      screen.getByLabelText(/Subscribe to all events/i)
+    ).toBeInTheDocument();
+  });
+
+  it('checking select-all selects every individual event checkbox', () => {
+    openCreateModal();
+    const selectAll = screen.getByLabelText(/Subscribe to all events/i);
+
+    fireEvent.click(selectAll);
+
+    expect(selectAll).toBeChecked();
+    WEBHOOK_EVENTS.forEach((event) => {
+      expect(screen.getByLabelText(new RegExp(event, 'i'))).toBeChecked();
+    });
+  });
+
+  it('unchecking an individual event deselects the select-all checkbox', () => {
+    openCreateModal();
+    const selectAll = screen.getByLabelText(/Subscribe to all events/i);
+
+    fireEvent.click(selectAll);
+    expect(selectAll).toBeChecked();
+
+    const firstEvent = WEBHOOK_EVENTS[0];
+    fireEvent.click(screen.getByLabelText(new RegExp(firstEvent, 'i')));
+
+    expect(selectAll).not.toBeChecked();
+  });
+});
+  });
+});
